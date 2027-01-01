@@ -4,6 +4,7 @@ scout.py - a tiny tool to track internship applications.
 Usage:
     python scout.py add     # asks you for a role's details and saves it
     python scout.py list    # shows all saved roles in a table
+    python scout.py list --status applied   # shows only roles with that status
 
 All roles are stored in a file called roles.json (next to this script).
 Only the Python standard library is used, so there is nothing to install.
@@ -81,8 +82,11 @@ def add_role():
     print(f"Saved! You are now tracking {len(roles)} role(s).")
 
 
-def list_roles():
-    """Print all saved roles as a neat table."""
+def list_roles(status=None):
+    """Print saved roles as a neat table.
+
+    If status is given (e.g. "applied"), only roles with that status are shown.
+    """
     roles = load_roles()
     if not roles:
         print("No roles yet. Add one with: python scout.py add")
@@ -93,10 +97,18 @@ def list_roles():
     keys = ["company", "title", "status", "date_added", "link"]
 
     # Turn every role into a list of strings (one per column).
+    # Numbers come from the full list, so a role keeps the same "#"
+    # whether or not you filter.
     rows = []
     for number, role in enumerate(roles, start=1):
+        if status is not None and role.get("status") != status:
+            continue  # skip roles that don't match the filter
         row = [str(number)] + [str(role.get(key, "")) for key in keys]
         rows.append(row)
+
+    if not rows:
+        print(f"No roles with status '{status}'.")
+        return
 
     # Work out how wide each column must be to fit its longest value.
     widths = []
@@ -118,16 +130,25 @@ def list_roles():
 def main():
     """Look at the command the user typed and run the matching function."""
     # sys.argv is the list of words typed: ["scout.py", "add"]
-    if len(sys.argv) != 2 or sys.argv[1] not in ("add", "list"):
-        print("Usage:")
-        print("  python scout.py add    Add a new role")
-        print("  python scout.py list   Show all roles")
-        sys.exit(1)
+    args = sys.argv[1:]  # drop "scout.py", keep only the words after it
 
-    if sys.argv[1] == "add":
+    if args == ["add"]:
         add_role()
-    else:
+    elif args == ["list"]:
         list_roles()
+    elif len(args) == 3 and args[0] == "list" and args[1] == "--status":
+        status = args[2].lower()  # so "Applied" works too
+        if status not in VALID_STATUSES:
+            options = "/".join(VALID_STATUSES)
+            print(f"'{args[2]}' is not a valid status. Choose one of: {options}")
+            sys.exit(1)
+        list_roles(status)
+    else:
+        print("Usage:")
+        print("  python scout.py add                      Add a new role")
+        print("  python scout.py list                     Show all roles")
+        print("  python scout.py list --status <status>   Show only roles with that status")
+        sys.exit(1)
 
 
 # This line means: only run main() when the file is run directly,
